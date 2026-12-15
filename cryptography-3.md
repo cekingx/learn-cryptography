@@ -26,21 +26,20 @@ Berbeda dari TLS 1.2, cipher suite TLS 1.3 **tidak lagi memuat key exchange dan 
 
 ## 2. Handshake langkah demi langkah
 
-```
-Klien                                          Server
-ClientHello
-  + key_share (public key X25519 klien)
-  + signature_algorithms, server_name (SNI)
-                         -------->
-                                               ServerHello
-                                                 + key_share (public key X25519 server)
-                                               ---- mulai di sini terenkripsi ----
-                                               EncryptedExtensions
-                                               Certificate
-                                               CertificateVerify
-                         <--------             Finished
-Finished
-                         <------->             Data aplikasi (AEAD)
+```mermaid
+sequenceDiagram
+    participant K as Klien
+    participant S as Server
+    K->>S: ClientHello<br/>+ key_share (public key X25519 klien)<br/>+ signature_algorithms, server_name (SNI)
+    S->>K: ServerHello<br/>+ key_share (public key X25519 server)
+    Note over K,S: Mulai di sini terenkripsi
+    S->>K: EncryptedExtensions
+    S->>K: Certificate
+    S->>K: CertificateVerify
+    S->>K: Finished
+    K->>S: Finished
+    K->>S: Data aplikasi (AEAD)
+    S->>K: Data aplikasi (AEAD)
 ```
 
 1. **`ClientHello`**: klien mengirim public key X25519 yang baru dibuat, daftar algoritma yang didukung, dan nama situs yang dituju (SNI).
