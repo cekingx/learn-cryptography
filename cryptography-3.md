@@ -12,6 +12,60 @@ Artikel ini membahas bagaimana **TLS 1.3** merangkai semuanya dalam satu koneksi
 | **AEAD** | bagaimana data dilindungi setelahnya | AES-GCM, ChaCha20-Poly1305 |
 | **HKDF** | bagaimana shared secret diubah menjadi key enkripsi | HKDF-SHA256 / SHA384 |
 
+## Pengertian SSL/TLS
+
+**TLS (Transport Layer Security)** adalah protokol yang mengamankan komunikasi dua pihak lewat jaringan yang tidak dipercaya, seperti internet. **SSL (Secure Sockets Layer)** adalah pendahulunya, buatan Netscape. Ketika standarnya diambil alih IETF pada 1999, namanya diganti menjadi TLS.
+
+Semua versi SSL sudah usang dan tidak aman. Istilah "SSL" masih bertahan karena kebiasaan: "sertifikat SSL", "SSL/TLS", dan nama library OpenSSL hampir selalu merujuk ke TLS. Certificate-nya sendiri berformat X.509 dan tidak terikat ke versi SSL atau TLS tertentu.
+
+### Apa yang dijamin TLS
+
+| Jaminan | Artinya | Tanpa jaminan ini |
+|---|---|---|
+| **Confidentiality** | isi data hanya bisa dibaca kedua pihak | penyadap di Wi-Fi atau ISP bisa membaca password dan cookie |
+| **Integrity** | perubahan data di perjalanan pasti terdeteksi | isi halaman atau transaksi bisa diubah diam-diam |
+| **Authentication** | lawan bicara benar pemilik nama yang dituju; biasanya hanya server yang dibuktikan (bagian 5 untuk dua arah) | MITM bisa menyamar sebagai server |
+
+TLS **tidak** menjamin hal-hal berikut:
+
+- **Situsnya jujur.** Situs phishing juga bisa punya certificate yang valid untuk domainnya sendiri. Ikon gembok berarti koneksinya aman, bukan pemiliknya bisa dipercaya.
+- **Data aman setelah sampai.** Perlindungan berakhir di ujung koneksi TLS, yang bisa saja berupa CDN atau load balancer, bukan server aplikasi.
+- **Metadata tersembunyi.** Penyadap tetap melihat alamat IP, ukuran dan waktu pengiriman data, dan umumnya nama situs lewat SNI (kecuali memakai Encrypted Client Hello).
+
+### Posisi TLS di jaringan
+
+TLS berada di antara protokol aplikasi dan TCP. Aplikasi mengirim data seperti biasa, lalu TLS mengenkripsinya sebelum diserahkan ke TCP:
+
+```
+HTTP, SMTP, IMAP, ...   ← protokol aplikasi
+TLS                     ← enkripsi, integritas, autentikasi
+TCP                     ← pengiriman data yang andal dan berurutan
+IP                      ← pengalamatan dan routing
+```
+
+**HTTPS adalah HTTP di atas TLS**, biasanya di port 443. Protokol lain memakai pola yang sama, misalnya SMTPS, IMAPS, dan koneksi database. Untuk UDP ada varian **DTLS** (dipakai antara lain di WebRTC), sedangkan **QUIC**, dasar HTTP/3, memakai handshake TLS 1.3 di dalam protokolnya sendiri.
+
+### Dua fase koneksi
+
+1. **Handshake:** kedua pihak menyepakati algoritma dan key, dan server membuktikan identitasnya (bagian 2).
+2. **Record protocol:** data aplikasi dipotong menjadi record, lalu tiap record dilindungi AEAD dengan key hasil handshake.
+
+Pembagian ini memanfaatkan kelebihan masing-masing: kriptografi asimetris yang relatif mahal hanya dipakai di awal, sedangkan data dalam jumlah besar dilindungi kriptografi simetris yang cepat.
+
+### Versi SSL dan TLS
+
+| Versi | Tahun | Status |
+|---|---|---|
+| SSL 1.0 | – | tidak pernah dirilis, karena celah keamanan |
+| SSL 2.0 | 1995 | dilarang (RFC 6176, 2011) |
+| SSL 3.0 | 1996 | dilarang (RFC 7568, 2015), setelah serangan POODLE |
+| TLS 1.0 | 1999 | deprecated (RFC 8996, 2021) |
+| TLS 1.1 | 2006 | deprecated (RFC 8996, 2021) |
+| TLS 1.2 | 2008 | masih aman jika dikonfigurasi benar: ECDHE dan AEAD |
+| **TLS 1.3** | 2018 | **direkomendasikan**: algoritma lama dihapus, handshake lebih cepat (RFC 8446) |
+
+Sisa artikel ini membahas TLS 1.3, kecuali disebutkan lain.
+
 ## 1. Apa yang dinegosiasikan di TLS 1.3
 
 Di awal koneksi, klien dan server menyepakati tiga hal secara terpisah:
